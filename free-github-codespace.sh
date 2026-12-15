@@ -54,6 +54,17 @@ if command -v pnpm >/dev/null 2>&1; then
     pnpm store prune 2>/dev/null || true
 fi
 
+# Java / Gradle / Maven (clears build caches and daemon logs, preserves ~/.m2/repository)
+if [ -d "${HOME}/.gradle" ]; then
+    echo "-> Cleaning Gradle caches and daemon logs..."
+    rm -rf "${HOME}/.gradle/caches/"* "${HOME}/.gradle/daemon/"* 2>/dev/null || true
+fi
+
+if [ -d "${HOME}/.m2" ]; then
+    echo "-> Cleaning Maven temporary cache files..."
+    find "${HOME}/.m2/repository" -type f \( -name "*.lastUpdated" -o -name "_remote.repositories" \) -delete 2>/dev/null || true
+fi
+
 # User and VS Code Server caches
 echo "-> Clearing user and VS Code VSIX extension caches..."
 rm -rf "${HOME}/.cache/"* "${HOME}/.vscode-remote/data/CachedExtensionVSIXs/"* 2>/dev/null || true

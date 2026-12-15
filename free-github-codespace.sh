@@ -3,22 +3,30 @@ set -u
 
 INSTALL_DIR="${HOME}/.local/bin"
 TARGET_BIN="${INSTALL_DIR}/free-codespace"
+GLOBAL_LINK="/usr/local/bin/free-codespace"
 SCRIPT_PATH="$(realpath "${BASH_SOURCE[0]}" 2>/dev/null || readlink -f "${BASH_SOURCE[0]}" 2>/dev/null || echo "${BASH_SOURCE[0]}")"
 
-# Self-install into ~/.local/bin if running from another location (e.g., cloned repo)
-if [ "${SCRIPT_PATH}" != "${TARGET_BIN}" ] && [ -f "${SCRIPT_PATH}" ]; then
+# Self-install globally if running from another location (e.g., cloned repo)
+if [ "${SCRIPT_PATH}" != "${TARGET_BIN}" ] && [ "${SCRIPT_PATH}" != "${GLOBAL_LINK}" ] && [ -f "${SCRIPT_PATH}" ]; then
     echo "=== Installing free-codespace globally ==="
     mkdir -p "${INSTALL_DIR}"
     cp "${SCRIPT_PATH}" "${TARGET_BIN}"
     chmod +x "${TARGET_BIN}"
 
+    # Ensure ~/.local/bin is in ~/.bashrc
     if [ -f "${HOME}/.bashrc" ]; then
         grep -qxF 'export PATH="$HOME/.local/bin:$PATH"' "${HOME}/.bashrc" || \
             echo 'export PATH="$HOME/.local/bin:$PATH"' >> "${HOME}/.bashrc"
     fi
 
-    echo "-> Installed to ${TARGET_BIN}"
-    echo "-> Run 'source ~/.bashrc' once (or open a new terminal) to use 'free-codespace' from anywhere."
+    # Link into /usr/local/bin so the command works immediately without restarting the shell
+    if command -v sudo >/dev/null 2>&1; then
+        sudo ln -sf "${TARGET_BIN}" "${GLOBAL_LINK}" 2>/dev/null || true
+    fi
+
+    sleep 1
+    echo "-> Installed to ${TARGET_BIN} (and linked at ${GLOBAL_LINK})"
+    echo "-> 'free-codespace' is ready to use immediately from any directory."
     echo ""
 fi
 

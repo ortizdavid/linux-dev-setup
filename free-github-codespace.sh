@@ -13,13 +13,11 @@ if [ "${SCRIPT_PATH}" != "${TARGET_BIN}" ] && [ "${SCRIPT_PATH}" != "${GLOBAL_LI
     cp "${SCRIPT_PATH}" "${TARGET_BIN}"
     chmod +x "${TARGET_BIN}"
 
-    # Ensure ~/.local/bin is in ~/.bashrc
     if [ -f "${HOME}/.bashrc" ]; then
         grep -qxF 'export PATH="$HOME/.local/bin:$PATH"' "${HOME}/.bashrc" || \
             echo 'export PATH="$HOME/.local/bin:$PATH"' >> "${HOME}/.bashrc"
     fi
 
-    # Link into /usr/local/bin so the command works immediately without restarting the shell
     if command -v sudo >/dev/null 2>&1; then
         sudo ln -sf "${TARGET_BIN}" "${GLOBAL_LINK}" 2>/dev/null || true
     fi
@@ -54,7 +52,7 @@ if command -v pnpm >/dev/null 2>&1; then
     pnpm store prune 2>/dev/null || true
 fi
 
-# Java / Gradle / Maven (clears build caches and daemon logs, preserves ~/.m2/repository)
+# Java / Gradle / Maven (preserves ~/.m2/repository)
 if [ -d "${HOME}/.gradle" ]; then
     echo "-> Cleaning Gradle caches and daemon logs..."
     rm -rf "${HOME}/.gradle/caches/"* "${HOME}/.gradle/daemon/"* 2>/dev/null || true
@@ -65,9 +63,12 @@ if [ -d "${HOME}/.m2" ]; then
     find "${HOME}/.m2/repository" -type f \( -name "*.lastUpdated" -o -name "_remote.repositories" \) -delete 2>/dev/null || true
 fi
 
-# User and VS Code Server caches
-echo "-> Clearing user and VS Code VSIX extension caches..."
-rm -rf "${HOME}/.cache/"* "${HOME}/.vscode-remote/data/CachedExtensionVSIXs/"* 2>/dev/null || true
+# User and VS Code Server caches (including obsolete extensions and /vscode/serverCache)
+echo "-> Clearing user and VS Code Server caches..."
+rm -rf "${HOME}/.cache/"* \
+       "${HOME}/.vscode-remote/data/CachedExtensionVSIXs/"* \
+       "${HOME}/.vscode-remote/extensions/.obsolete" \
+       /vscode/serverCache/* 2>/dev/null || true
 
 # Python / pip
 if command -v pip >/dev/null 2>&1; then
@@ -87,14 +88,19 @@ if command -v go >/dev/null 2>&1; then
     go clean -cache 2>/dev/null || true
 fi
 
-# System temporary files
-echo "-> Cleaning /tmp and /var/tmp..."
+# System temporary files and apt package archives
+echo "-> Cleaning /tmp, /var/tmp, and apt archives..."
 sudo rm -rf /tmp/* /var/tmp/* 2>/dev/null || true
+if command -v apt-get >/dev/null 2>&1; then
+    sudo apt-get clean 2>/dev/null || true
+    sudo apt-get autoremove -y 2>/dev/null || true
+fi
 
-# Docker (removes only stopped containers; preserves images and volumes)
+# Docker (removes stopped containers and build cache; preserves images and volumes)
 if command -v docker >/dev/null 2>&1; then
-    echo "-> Pruning stopped Docker containers..."
+    echo "-> Pruning stopped Docker containers and build cache..."
     docker container prune -f 2>/dev/null || true
+    docker builder prune -a -f 2>/dev/null || true
 
     echo ""
     echo "=== Preserved Docker volumes ==="
